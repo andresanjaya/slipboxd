@@ -4,7 +4,7 @@ import type { WatchEntry } from "@/lib/model";
 export type TmdbMatchStatus = "matched" | "unmatched" | "ambiguous" | "error";
 export type TmdbMovieQuery = { key: string; title: string; releaseYear?: number };
 export type TmdbGenre = { id: number; name: string };
-export type TmdbDirector = { id: number; name: string };
+export type TmdbDirector = { id: number; name: string; profilePath?: string };
 export type TmdbMovieMetadata = TmdbMovieQuery & {
   tmdbId?: number;
   matchedTitle?: string;
@@ -25,6 +25,10 @@ export function tmdbCacheKey(title: string, releaseYear?: number): string {
 
 export function metadataFor(entry: Pick<WatchEntry, "title" | "releaseYear">, metadata: ReadonlyMap<string, TmdbMovieMetadata>): TmdbMovieMetadata | undefined {
   return metadata.get(tmdbCacheKey(entry.title, entry.releaseYear));
+}
+
+export function tmdbProfilePath(value: unknown): string | undefined {
+  if (typeof value === "string" && /^\/[a-z0-9_-]{1,128}\.(jpg|jpeg|png|webp)$/i.test(value)) return value;
 }
 
 export function genreLabel(genre: TmdbGenre, language: Language): string {

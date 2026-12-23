@@ -1,5 +1,5 @@
 import { calendarDate, releaseYearValue, type WatchEntry } from "@/lib/model";
-import { metadataFor, type TmdbMovieMetadata } from "@/lib/tmdb";
+import { metadataFor, type TmdbDirector, type TmdbMovieMetadata } from "@/lib/tmdb";
 
 export type ChartPeriod = "all" | "weeks4" | "months6" | "current" | `year:${string}`;
 export type ChartCount = { id: number; name: string; count: number };
@@ -27,7 +27,7 @@ export function chartEntries(entries: WatchEntry[], period: ChartPeriod, current
 export function buildCharts(entries: WatchEntry[], metadata: ReadonlyMap<string, TmdbMovieMetadata>, period: ChartPeriod, currentYear: number, today = localToday()) {
   const selected = chartEntries(entries, period, currentYear, today);
   const genres = new Map<number, ChartCount>();
-  const directors = new Map<number, ChartCount>();
+  const directors = new Map<number, TmdbDirector & { count: number }>();
   const months = new Map<string, number>();
   const decades = new Map<number, number>();
   const ratings = Array.from({ length: 10 }, (_, index) => ({ rating: (index + 1) / 2, count: 0 }));
@@ -63,7 +63,8 @@ export function buildCharts(entries: WatchEntry[], metadata: ReadonlyMap<string,
       directorCoverage++;
       for (const director of new Map(movie.directors.map(item => [item.id, item])).values()) {
         const current = directors.get(director.id);
-        directors.set(director.id, { id: director.id, name: director.name, count: (current?.count ?? 0) + 1 });
+        const profilePath = current?.profilePath ?? director.profilePath;
+        directors.set(director.id, { id: director.id, name: director.name, count: (current?.count ?? 0) + 1, ...(profilePath ? { profilePath } : {}) });
       }
     }
   }
@@ -85,7 +86,7 @@ export function buildCharts(entries: WatchEntry[], metadata: ReadonlyMap<string,
     }
   }
 
-  const top = (counts: Map<number, ChartCount>) => [...counts.values()]
+  const top = <T extends ChartCount>(counts: Map<number, T>) => [...counts.values()]
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name) || a.id - b.id).slice(0, 5);
 
   return {

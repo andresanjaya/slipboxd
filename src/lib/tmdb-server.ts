@@ -1,4 +1,4 @@
-import { normalizeMovieTitle, type TmdbMovieMetadata, type TmdbMovieQuery } from "@/lib/tmdb";
+import { normalizeMovieTitle, tmdbProfilePath, type TmdbDirector, type TmdbMovieMetadata, type TmdbMovieQuery } from "@/lib/tmdb";
 
 const TMDB_ORIGIN = "https://api.themoviedb.org";
 const REQUEST_TIMEOUT_MS = 7_000;
@@ -118,14 +118,17 @@ async function enrichOne(query: TmdbMovieQuery, token: string, fetcher: typeof f
       return Number.isInteger(genre.id) && typeof genre.name === "string" ? [{ id: genre.id as number, name: genre.name }] : [];
     }) : [];
     const runtime = Number.isInteger(details.runtime) && Number(details.runtime) > 0 ? Number(details.runtime) : undefined;
-    const directors = Array.isArray(details.credits?.crew) ? [...new Map(details.credits.crew.flatMap(value => {
-      if (!value || typeof value !== "object") return [];
-      const credit = value as { id?: unknown; name?: unknown; job?: unknown };
-      return credit.job === "Director" && Number.isInteger(credit.id) && typeof credit.name === "string" && credit.name.trim()
-        ? [[credit.id as number, { id: credit.id as number, name: credit.name.trim() }] as const] : [];
-    })).values()] : [];
+    const directors = new Map<number, TmdbDirector>();
+    for (const value of Array.isArray(details.credits?.crew) ? details.credits.crew : []) {
+      if (!value || typeof value !== "object") continue;
+      const { id, name, job, profile_path } = value as { id?: unknown; name?: unknown; job?: unknown; profile_path?: unknown };
+      if (job !== "Director" || typeof id !== "number" || !Number.isInteger(id) || typeof name !== "string" || !name.trim()) continue;
+      const current = directors.get(id);
+      const profilePath = current?.profilePath ?? tmdbProfilePath(profile_path);
+      directors.set(id, { id, name: current?.name ?? name.trim(), ...(profilePath ? { profilePath } : {}) });
+    }
     return { ...query, tmdbId: match.id as number, matchedTitle: typeof details.title === "string" ? details.title : typeof match.title === "string" ? match.title : query.title,
-      matchedReleaseYear: releaseYear(details.release_date) ?? releaseYear(match.release_date), genres, directors, runtime, status: "matched" };
+      matchedReleaseYear: releaseYear(details.release_date) ?? releaseYear(match.release_date), genres, directors: [...directors.values()], runtime, status: "matched" };
   } catch { return { ...fallback, status: "error" }; }
 }
 

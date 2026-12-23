@@ -1,4 +1,5 @@
 import { ACTIVE_RECEIPT_BACKGROUND } from "@/config/receipt-backgrounds";
+import { tmdbProfilePath } from "@/lib/tmdb";
 
 export const RECEIPT_FONT_FAMILY = "Merchant Copy";
 export const RECEIPT_FONT_URL = "/fonts/merchant-copy.ttf";
@@ -15,10 +16,10 @@ function loadImage(url: string): Promise<void> {
   });
 }
 
-async function asDataUrl(url: string): Promise<string> {
+async function asDataUrl(url: string, signal?: AbortSignal): Promise<string> {
   let pending = assetData.get(url);
   if (!pending) {
-    pending = fetch(url).then(response => {
+    pending = fetch(url, { signal }).then(response => {
       if (!response.ok) throw new Error(`Receipt asset failed to load: ${url}`);
       return response.blob();
     }).then(blob => new Promise<string>((resolve, reject) => {
@@ -27,9 +28,20 @@ async function asDataUrl(url: string): Promise<string> {
       reader.onerror = () => reject(new Error(`Receipt asset could not be embedded: ${url}`));
       reader.readAsDataURL(blob);
     }));
+    pending.catch(() => assetData.delete(url));
     assetData.set(url, pending);
   }
   return pending;
+}
+
+export async function loadTmdbPortrait(path: string): Promise<string | undefined> {
+  const validPath = tmdbProfilePath(path);
+  if (!validPath) return;
+  try {
+    const dataUrl = await asDataUrl(`https://image.tmdb.org/t/p/w185${validPath}`, AbortSignal.timeout(5000));
+    await loadImage(dataUrl);
+    return dataUrl;
+  } catch { return undefined; }
 }
 
 export async function prepareReceiptAssets(backgroundUrl: string = ACTIVE_RECEIPT_BACKGROUND): Promise<void> {
@@ -47,17 +59,29 @@ export async function receiptPng(svg: SVGSVGElement): Promise<Blob> {
   const background = svg.querySelector<SVGImageElement>("image[data-receipt-background]");
   const backgroundUrl = background?.getAttribute("href") ?? ACTIVE_RECEIPT_BACKGROUND;
   await prepareReceiptAssets(backgroundUrl);
-  const width = svg.viewBox.baseVal.width;
-  const height = svg.viewBox.baseVal.height;
   const clone = svg.cloneNode(true) as SVGSVGElement;
-  clone.setAttribute("width", String(width));
-  clone.setAttribute("height", String(height));
   const images = [...clone.querySelectorAll<SVGImageElement>("image[data-receipt-asset]")];
   const [fontDataUrl, ...imageDataUrls] = await Promise.all([asDataUrl(RECEIPT_FONT_URL), ...images.map(node => asDataUrl(node.getAttribute("href") ?? ""))]);
   images.forEach((node, index) => node.setAttribute("href", imageDataUrls[index]));
   const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
   style.textContent = `@font-face{font-family:'${RECEIPT_FONT_FAMILY}';src:url('${fontDataUrl}') format('truetype');font-style:normal;font-weight:400;font-display:block}@font-face{font-family:'${RECEIPT_FONT_FAMILY}';src:url('${fontDataUrl}') format('truetype');font-style:normal;font-weight:700;font-display:block}`;
   clone.prepend(style);
+  return rasterizePng(clone);
+}
+
+export async function wrappedPng(svg: SVGSVGElement): Promise<Blob> {
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+  const [archivo, merchant] = await Promise.all([asDataUrl("/fonts/archivo-latin-800.woff2"), asDataUrl(RECEIPT_FONT_URL)]);
+  style.textContent = `@font-face{font-family:Archivo;src:url('${archivo}') format('woff2');font-weight:800}@font-face{font-family:'Merchant Copy';src:url('${merchant}') format('truetype');font-weight:400}`;
+  clone.prepend(style);
+  return rasterizePng(clone);
+}
+
+async function rasterizePng(clone: SVGSVGElement): Promise<Blob> {
+  const { width, height } = clone.viewBox.baseVal;
+  clone.setAttribute("width", String(width));
+  clone.setAttribute("height", String(height));
   const source = new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" });
   const url = URL.createObjectURL(source);
   try {

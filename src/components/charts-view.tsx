@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useLanguage } from "@/i18n/provider";
 import { formatNumber } from "@/i18n";
-import { useDiary } from "@/lib/diary-provider";
+import { useDiary, useDiaryMetadata } from "@/lib/diary-provider";
 import { availableDiaryYears } from "@/lib/diary-insights";
 import { buildCharts, chartEntries, type ChartPeriod } from "@/lib/charts";
-import { genreLabel, tmdbCacheKey, type TmdbMovieMetadata, type TmdbMovieQuery } from "@/lib/tmdb";
+import { genreLabel } from "@/lib/tmdb";
 
 function ChartCard({ id, title, description, children, className = "" }: { id: string; title: string; description: string; children: ReactNode; className?: string }) {
   return <section className={`chart-card ${className}`} aria-labelledby={id}>
@@ -27,44 +27,14 @@ function BarList({ items }: { items: { key: string; label: string; count: number
 
 export function ChartsView({ tmdbEnabled }: { tmdbEnabled: boolean }) {
   const { language, dictionary: t } = useLanguage();
-  const { data, metadata, metadataCache, publishMetadata } = useDiary();
+  const { data, metadata } = useDiary();
   const [period, setPeriod] = useState<ChartPeriod>("all");
   const [currentYear] = useState(() => new Date().getFullYear());
-  const [loadingMetadata, setLoadingMetadata] = useState(false);
   const years = useMemo(() => availableDiaryYears(data?.entries ?? []), [data]);
   const selectedEntries = useMemo(() => chartEntries(data?.entries ?? [], period, currentYear), [data, period, currentYear]);
   const charts = useMemo(() => buildCharts(data?.entries ?? [], metadata, period, currentYear), [data, metadata, period, currentYear]);
 
-  useEffect(() => {
-    if (!tmdbEnabled || !selectedEntries.length) return;
-    const unique = new Map<string, TmdbMovieQuery>();
-    for (const entry of selectedEntries) {
-      const key = tmdbCacheKey(entry.title, entry.releaseYear);
-      unique.set(key, { key, title: entry.title, releaseYear: entry.releaseYear });
-    }
-    const missing = [...unique.values()].filter(movie => {
-      const cached = metadataCache.current.get(movie.key);
-      return !cached || (cached.status === "matched" && cached.directors === undefined);
-    });
-    if (!missing.length) { setLoadingMetadata(false); return; }
-    const controller = new AbortController();
-    setLoadingMetadata(true);
-    void (async () => {
-      try {
-        for (let offset = 0; offset < missing.length; offset += 25) {
-          const response = await fetch("/api/tmdb", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ movies: missing.slice(offset, offset + 25) }), signal: controller.signal,
-          });
-          if (!response.ok) throw new Error("TMDB enrichment unavailable");
-          const payload = await response.json() as { results?: TmdbMovieMetadata[] };
-          if (!controller.signal.aborted) publishMetadata(payload.results ?? []);
-        }
-      } catch { /* Cards show their available coverage and empty states. */ }
-      finally { if (!controller.signal.aborted) setLoadingMetadata(false); }
-    })();
-    return () => controller.abort();
-  }, [selectedEntries, tmdbEnabled, metadataCache, publishMetadata]);
+  const loadingMetadata = useDiaryMetadata(selectedEntries, tmdbEnabled);
 
   const monthLabel = (month: string) => {
     const [year, number] = month.split("-").map(Number);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { availablePeriods, availableReleaseYears, defaultSettings, safeFilename, selectEntries, type ImportResult, type ReceiptSettings, type WatchEntry } from "@/lib/model";
 import { useDiary } from "@/lib/diary-provider";
 import { formatMonth, formatNumber, formatRange, dictionaries, type Language } from "@/i18n";
@@ -14,7 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { AnnualRecapCard } from "./annual-recap-card";
-import { ArrowUpRight, CloudUpload, Download, Share2, UserRound } from "lucide-react";
+import { DiaryImport } from "./diary-import";
+import { Download, Share2 } from "lucide-react";
 
 const exampleFilms = [
   ["Oppenheimer", 2023, 180],
@@ -33,17 +34,12 @@ const exampleMetadata = new Map<string, TmdbMovieMetadata>(exampleFilms.map(([ti
   { key: tmdbCacheKey(title, releaseYear), title, releaseYear, runtime, genres: [], status: "matched" },
 ]));
 
-type AppError = { mode: "file" | "rss"; code: string };
 type Notice = "shared" | "share-fallback" | "downloaded" | null;
 
 export function SlipboxdApp({ rssEnabled, tmdbEnabled }: { rssEnabled: boolean; tmdbEnabled: boolean }) {
   const { language, dictionary: t } = useLanguage();
   const { data, metadata, metadataCache, setDiary, clearDiary, publishMetadata } = useDiary();
   const [settings, setSettings] = useState<ReceiptSettings>({ ...defaultSettings, title: dictionaries.en.receipt.defaultTitle });
-  const [username, setUsername] = useState("");
-  const [sourceTab, setSourceTab] = useState<"file" | "rss">("file");
-  const [loading, setLoading] = useState<"file" | "rss" | null>(null);
-  const [error, setError] = useState<AppError | null>(null);
   const [exporting, setExporting] = useState(false);
   const [recapYear, setRecapYear] = useState(() => availableDiaryYears(data?.entries ?? [])[0] ?? "");
   const [exportError, setExportError] = useState(false);
@@ -54,20 +50,18 @@ export function SlipboxdApp({ rssEnabled, tmdbEnabled }: { rssEnabled: boolean; 
   const [confirmReset, setConfirmReset] = useState(false);
   const [enriching, setEnriching] = useState(false);
   const [printedAt, setPrintedAt] = useState(() => new Date());
-  const fileInput = useRef<HTMLInputElement>(null);
   const receipt = useRef<SVGSVGElement>(null);
   const annualArtwork = useRef<SVGSVGElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const sourceHeading = useRef<HTMLHeadingElement>(null);
   const cancelReset = useRef<HTMLButtonElement>(null);
   const switchButton = useRef<HTMLButtonElement>(null);
-  const request = useRef<AbortController | null>(null);
   const enrichmentRequest = useRef<AbortController | null>(null);
   const previousLanguage = useRef<Language>("en");
 
   useEffect(() => {
     setCanShare(typeof navigator.share === "function" && typeof navigator.canShare === "function");
-    return () => { request.current?.abort(); enrichmentRequest.current?.abort(); };
+    return () => enrichmentRequest.current?.abort();
   }, []);
   useEffect(() => {
     let cancelled = false;
@@ -126,45 +120,7 @@ export function SlipboxdApp({ rssEnabled, tmdbEnabled }: { rssEnabled: boolean; 
     setDiary(result);
     setRecapYear(availableDiaryYears(result.entries)[0] ?? "");
     setSettings({ ...defaultSettings, title: t.receipt.defaultTitle, name: result.username ?? "" });
-    setError(null); setNotice(null);
-  }
-
-  async function upload(file: File) {
-    if (!/^diary\.csv$/i.test(file.name)) {
-      setError({ mode: "file", code: "file-type" });
-      if (fileInput.current) fileInput.current.value = "";
-      return;
-    }
-    setLoading("file"); setError(null);
-    try {
-      const { importExportFile } = await import("@/lib/import-export");
-      accept(await importExportFile(file));
-    } catch (caught) {
-      const code = typeof caught === "object" && caught && "code" in caught && typeof caught.code === "string" ? caught.code : "unknown";
-      setError({ mode: "file", code });
-    } finally {
-      setLoading(null);
-      if (fileInput.current) fileInput.current.value = "";
-    }
-  }
-
-  async function loadRss(event: FormEvent) {
-    event.preventDefault(); setError(null);
-    if (!/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(username.trim())) { setError({ mode: "rss", code: "username-invalid" }); return; }
-    setLoading("rss");
-    const controller = new AbortController(); request.current = controller;
-    const timeout = setTimeout(() => controller.abort(), 12_000);
-    try {
-      const response = await fetch(`/api/rss?username=${encodeURIComponent(username.trim())}`, { signal: controller.signal });
-      const result = await response.json();
-      if (!response.ok) {
-        const statusCode = response.status === 504 ? "rss-timeout" : response.status === 404 ? "rss-not-found" : response.status === 503 ? "rss-disabled" : "rss-network";
-        setError({ mode: "rss", code: typeof result.code === "string" ? result.code : statusCode });
-        return;
-      }
-      accept(result as ImportResult);
-    } catch { setError({ mode: "rss", code: controller.signal.aborted ? "rss-timeout" : "rss-network" }); }
-    finally { clearTimeout(timeout); request.current = null; setLoading(null); }
+    setNotice(null);
   }
 
   function change<K extends keyof ReceiptSettings>(key: K, value: ReceiptSettings[K]) {
@@ -172,10 +128,9 @@ export function SlipboxdApp({ rssEnabled, tmdbEnabled }: { rssEnabled: boolean; 
   }
 
   function resetSource() {
-    request.current?.abort();
     enrichmentRequest.current?.abort();
     clearDiary(); setEnriching(false);
-    setSettings({ ...defaultSettings, title: t.receipt.defaultTitle }); setUsername(""); setError(null); setRecapYear("");
+    setSettings({ ...defaultSettings, title: t.receipt.defaultTitle }); setRecapYear("");
     setExportError(false); setRecapExportError(false); setNotice(null); setConfirmReset(false);
     setTimeout(() => sourceHeading.current?.focus(), 0);
   }
@@ -237,7 +192,6 @@ export function SlipboxdApp({ rssEnabled, tmdbEnabled }: { rssEnabled: boolean; 
   const maxGenreCount = Math.max(1, ...profile.topGenres.map(genre => genre.count));
   const maxRatingCount = Math.max(1, ...profile.ratingDistribution.map(bucket => bucket.count));
   const rated = data?.entries.some(entry => entry.rating !== undefined);
-  const errorMessage = error ? error.code === "username-invalid" ? t.usernameInvalid : t.errors[error.code] ?? (error.mode === "file" ? t.errorFallback : t.rssFallback) : "";
   const noticeMessage = notice === "shared" ? t.editor.shared : notice === "share-fallback" ? t.editor.shareFallback : notice === "downloaded" ? t.editor.downloaded : "";
   const exportBlocked = !receiptAssetsReady || exporting || (settings.valueType === "minute" && enriching) || !selected?.rows.length;
 
@@ -245,28 +199,8 @@ export function SlipboxdApp({ rssEnabled, tmdbEnabled }: { rssEnabled: boolean; 
     {!data ? <>
       <section className="intro"><p className="eyebrow"><span className="dot"/> {t.landing.eyebrow}</p><h1>{t.landing.introFirst}</h1><p className="intro-copy">{t.landing.introSecond}</p></section>
       <section className="landing-grid" aria-labelledby="source-heading">
-        <div className="landing-primary"><div className="source-area"><div className="section-heading"><span className="step">01</span><h2 id="source-heading" ref={sourceHeading} tabIndex={-1}>{t.landing.start}</h2></div>
-          <p className="muted">{t.landing.startNote}</p>
-          <div className="source-tabs" role="tablist" aria-label={language === "en" ? "Choose data source" : "Pilih sumber data"}><Button variant="ghost" type="button" role="tab" aria-selected={sourceTab === "file"} onClick={() => setSourceTab("file")}><CloudUpload aria-hidden="true" size={14}/>{t.landing.uploadTab}</Button><Button variant="ghost" type="button" role="tab" aria-selected={sourceTab === "rss"} onClick={() => setSourceTab("rss")}><UserRound aria-hidden="true" size={14}/>Letterboxd username</Button></div>
-          <div className="source-cards">
-            <section className="source-card" aria-labelledby="upload-title" hidden={sourceTab !== "file"} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); const file = event.dataTransfer.files[0]; if (file) void upload(file); }}><div className="card-icon" aria-hidden="true"><CloudUpload size={34} strokeWidth={2.3}/></div><h3 id="upload-title">{t.landing.uploadTitle}</h3><p>{t.landing.uploadBody}</p>
-              <p className="source-scope">{t.landing.uploadScope}</p>
-              <a className="text-link" href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noopener noreferrer">{t.landing.exportLink.replace(/\s*↗$/, "")} <ArrowUpRight size={13} aria-hidden="true"/></a>
-              <Button type="button" className="file-label" disabled={!!loading} onClick={() => fileInput.current?.click()}>{t.landing.chooseFile}</Button>
-              <input ref={fileInput} id="diary-file" type="file" accept=".csv,text/csv" disabled={!!loading} aria-label={t.landing.chooseFile} aria-describedby={error?.mode === "file" ? "file-error file-help" : "file-help"} aria-invalid={error?.mode === "file"} onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); }}/>
-              <p id="file-help" className="small muted">{t.landing.fileHelp}</p>
-              {error?.mode === "file" && <div id="file-error" className="error" role="alert"><p>{errorMessage}</p><Button variant="link" className="text-button" onClick={() => fileInput.current?.click()}>{t.landing.chooseAnother}</Button></div>}
-            </section>
-            <section className="source-card" aria-labelledby="rss-title" hidden={sourceTab !== "rss"}><div className="card-icon" aria-hidden="true">@</div><h3 id="rss-title">{t.landing.usernameTitle}</h3><p>{t.landing.usernameBody}</p>
-              <p className="source-scope">{t.landing.usernameScope}</p>
-              {rssEnabled ? <form onSubmit={loadRss} noValidate><Field><FieldLabel htmlFor="username">{t.landing.usernameLabel}</FieldLabel><Input id="username" className="username-input" value={username} onChange={event => setUsername(event.target.value)} placeholder={t.landing.usernamePlaceholder} autoCapitalize="none" spellCheck={false} autoComplete="off" maxLength={40} disabled={!!loading} aria-invalid={error?.mode === "rss"} aria-describedby={error?.mode === "rss" ? "rss-error" : undefined}/></Field>
-                <Button className="primary" type="submit" disabled={!!loading}>{loading === "rss" ? t.landing.loadingRss : error?.mode === "rss" ? t.landing.retry : t.landing.load}<ArrowUpRight size={16} aria-hidden="true"/></Button>
-              </form> : <p className="notice">{t.landing.rssDisabled}</p>}
-              {error?.mode === "rss" && <div id="rss-error" className="error" role="alert"><p>{errorMessage}</p><Button variant="link" className="text-button" onClick={() => { fileInput.current?.focus(); fileInput.current?.click(); }}>{t.landing.uploadInstead}</Button></div>}
-            </section>
-          </div>
-          <p role="status" aria-live="polite" className="status">{loading === "file" ? t.landing.readingFile : loading === "rss" ? t.landing.loadingRss : t.landing.privacyStatus}</p>
-        </div>
+        <div className="landing-primary">
+          <DiaryImport rssEnabled={rssEnabled} onImport={accept} headingRef={sourceHeading}/>
           <section className="journey-steps" aria-labelledby="journey-title"><div className="journey-heading"><h2 id="journey-title">{t.landing.journeyTitle}</h2><p>{t.landing.journeySubtitle}</p></div><div className="journey-cards">{t.landing.journeySteps.map((step, index) => <article key={step.title}><h3>{index + 1}. {step.title}</h3><p>{step.body}</p></article>)}</div></section>
         </div>
         <aside className="example-stage" aria-label={t.landing.exampleAria}><span className="stage-label">{t.landing.previewLabel} <span>PNG</span></span><div className={`example-receipt ${receiptAssetsReady ? "" : "receipt-loading"}`}>{receiptAssetsReady && <Receipt entries={exampleEntries} settings={{ ...defaultSettings, name: "SKINNYDOOKIE", valueType: "minute" }} source="export" dictionary={t} metadata={exampleMetadata} printedAt={new Date("2026-09-30T12:00:00Z")} example/>}</div><p className="example-label">{t.landing.previewCaption}</p></aside>

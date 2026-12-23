@@ -5,8 +5,8 @@ export type FaqItem = { question: string; answer: string[]; steps?: string[]; ex
 export type Dictionary = {
   locale: string;
   languageName: string;
-  nav: { create: string; charts: string; about: string; language: string; homeLabel: string; skip: string; primary: string; footer: string };
-  meta: { homeTitle: string; homeDescription: string; chartsTitle: string; chartsDescription: string; aboutTitle: string; aboutDescription: string };
+  nav: { wrapped: string; create: string; charts: string; about: string; language: string; homeLabel: string; skip: string; primary: string; footer: string };
+  meta: { wrappedTitle: string; wrappedDescription: string; homeTitle: string; homeDescription: string; chartsTitle: string; chartsDescription: string; aboutTitle: string; aboutDescription: string };
   header: { note: string; edition: string };
   footer: { disclaimer: string; note: string; madeBy: string; about: string; export: string; receiptify: string; privacy: string; signoff: string };
   landing: {
@@ -49,6 +49,50 @@ export type Dictionary = {
     averageRating: string; noRatings: string; ratedEntries: (count: string) => string; ratingDistribution: string;
     topGenres: string; genreCoverage: (available: string, total: string) => string; incompleteMetadata: string; recentRss: string; noGenreData: string;
     genreFilms: (count: string) => string;
+  };
+  wrapped: {
+    intro: string;
+    description: string;
+    importDiary: string;
+    sample: string;
+    chapters: string;
+    prev: string;
+    next: string;
+    download: string;
+    share: string;
+    saved: string;
+    shared: string;
+    failed: string;
+    summary: string;
+    opening: string;
+    runtime: string;
+    runtimeUnit: string;
+    estimatedTime: string;
+    topGenre: string;
+    topDirector: string;
+    genre: string;
+    director: string;
+    highlights: string;
+    activity: string;
+    decade: string;
+    rewatch: string;
+    first: string;
+    films: string;
+    sessions: string;
+    rated: string;
+    scope: string;
+    soFar: string;
+    year: string;
+    story: string;
+    rewatches: string;
+    minutes: string;
+    oneRewatch: string;
+    oneFilm: string;
+    oneEntry: string;
+    summaryTitle: string;
+    runtimeBreakdown: (hours: string, mins: string, entries: string) => string;
+    hoursShort: (hours: string, mins: string) => string;
+    genreShare: (percent: string) => string;
   };
   annualRecap: {
     title: string; selectYear: string; noYear: string; noYearBody: string; emptyTitle: string; emptyBody: (year: string) => string;

@@ -119,7 +119,7 @@ export const Receipt = forwardRef<SVGSVGElement, Props>(function Receipt(
           <text x="220" y={footerY + 93} textAnchor="middle" fontSize="16.64" letterSpacing="1">{t.receipt.thankYou}</text>
           <text x="220" y={footerY + 107} textAnchor="middle" fontSize="14">{t.receipt.seeYou}</text>
           <image data-receipt-asset href="/assets/figma-barcode.svg" x="45" y={footerY + 121} width="350" height="42.17" preserveAspectRatio="none"/>
-          <text x="220" y={footerY + 183} textAnchor="middle" fontSize="16.64" letterSpacing="1.1">slipboxd.vercel.app</text>
+          <text x="220" y={footerY + 183} textAnchor="middle" fontSize="16.64" letterSpacing="1.1">slipboxd.andresanjaya.site</text>
         </g>;
       })()}
     </g>

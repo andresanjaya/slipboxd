@@ -18,6 +18,7 @@ export function SiteHeader() {
         <nav className="site-nav" aria-label={t.nav.primary}>
           <Link href="/" aria-current={pathname === "/" ? "page" : undefined}>{t.nav.create}</Link>
           <Link href="/charts" aria-current={pathname === "/charts" ? "page" : undefined}>{t.nav.charts}</Link>
+          <Link href="/wrapped" aria-current={pathname === "/wrapped" ? "page" : undefined}>{t.nav.wrapped}</Link>
           <Link href="/about" aria-current={pathname === "/about" ? "page" : undefined}>{t.nav.about}</Link>
         </nav>
         <div className="language-toggle" role="group" aria-label={t.nav.language}>
@@ -42,10 +43,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const about = pathname === "/about";
     const charts = pathname === "/charts";
-    document.title = about ? t.meta.aboutTitle : charts ? t.meta.chartsTitle : t.meta.homeTitle;
+    const wrapped = pathname === "/wrapped";
+    document.title = wrapped ? t.meta.wrappedTitle : about ? t.meta.aboutTitle : charts ? t.meta.chartsTitle : t.meta.homeTitle;
     let description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
     if (!description) { description = document.createElement("meta"); description.name = "description"; document.head.append(description); }
-    description.content = about ? t.meta.aboutDescription : charts ? t.meta.chartsDescription : t.meta.homeDescription;
+    description.content = wrapped ? t.meta.wrappedDescription : about ? t.meta.aboutDescription : charts ? t.meta.chartsDescription : t.meta.homeDescription;
   }, [pathname, t]);
   return <div className="app-shell"><SiteHeader/>{children}<SiteFooter/></div>;
 }

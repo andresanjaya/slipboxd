@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { ImportResult } from "@/lib/model";
-import type { TmdbMovieMetadata } from "@/lib/tmdb";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import type { ImportResult, WatchEntry } from "@/lib/model";
+import { tmdbCacheKey, type TmdbMovieMetadata, type TmdbMovieQuery } from "@/lib/tmdb";
 
 type DiaryContextValue = {
   data: ImportResult | null;
@@ -46,4 +46,41 @@ export function useDiary() {
   const context = useContext(DiaryContext);
   if (!context) throw new Error("useDiary must be used inside DiaryProvider");
   return context;
+}
+
+export function useDiaryMetadata(selectedEntries: WatchEntry[], tmdbEnabled: boolean) {
+  const { metadataCache, publishMetadata } = useDiary();
+  const [loadingMetadata, setLoadingMetadata] = useState(false);
+  useEffect(() => {
+    if (!tmdbEnabled || !selectedEntries.length) { setLoadingMetadata(false); return; }
+    const unique = new Map<string, TmdbMovieQuery>();
+    for (const entry of selectedEntries) {
+      const key = tmdbCacheKey(entry.title, entry.releaseYear);
+      unique.set(key, { key, title: entry.title, releaseYear: entry.releaseYear });
+    }
+    const missing = [...unique.values()].filter(movie => {
+      const cached = metadataCache.current.get(movie.key);
+      return !cached || (cached.status === "matched" && cached.directors === undefined);
+    });
+    if (!missing.length) { setLoadingMetadata(false); return; }
+    const controller = new AbortController();
+    setLoadingMetadata(true);
+    void (async () => {
+      try {
+        for (let offset = 0; offset < missing.length; offset += 25) {
+          const response = await fetch("/api/tmdb", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ movies: missing.slice(offset, offset + 25) }), signal: controller.signal,
+          });
+          if (!response.ok) throw new Error("TMDB enrichment unavailable");
+          const payload = await response.json() as { results?: TmdbMovieMetadata[] };
+          if (!controller.signal.aborted) publishMetadata(payload.results ?? []);
+        }
+      } catch { /* Cards show their available coverage and empty states. */ }
+      finally { if (!controller.signal.aborted) setLoadingMetadata(false); }
+    })();
+    return () => controller.abort();
+  }, [selectedEntries, tmdbEnabled, metadataCache, publishMetadata]);
+
+  return loadingMetadata;
 }

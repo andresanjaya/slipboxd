@@ -46,13 +46,14 @@ test("TMDB movie details include Director crew credits without counting other jo
     return url.pathname === "/3/search/movie"
       ? json({ results: [{ id: 42, title: "Film A", release_date: "1999-01-01" }] })
       : json({ title: "Film A", release_date: "1999-01-01", genres: [], credits: { crew: [
-        { id: 1, name: "Director One", job: "Director" }, { id: 2, name: "Director Two", job: "Director" },
+        { id: 1, name: "Director One", job: "Director", profile_path: "/portrait.jpg" },
+        { id: 2, name: "Director Two", job: "Director", profile_path: "https://example.com/not-a-tmdb-path.jpg" },
         { id: 1, name: "Director One", job: "Director" }, { id: 3, name: "Editor", job: "Editor" },
       ] } });
   }) as typeof fetch;
   const [result] = await enrichTmdbMovies([{ key: tmdbCacheKey("Film A", 1999), title: "Film A", releaseYear: 1999 }], "secret", fetcher);
   assert.equal(calls[1].searchParams.get("append_to_response"), "credits");
-  assert.deepEqual(result.directors, [{ id: 1, name: "Director One" }, { id: 2, name: "Director Two" }]);
+  assert.deepEqual(result.directors, [{ id: 1, name: "Director One", profilePath: "/portrait.jpg" }, { id: 2, name: "Director Two" }]);
 });
 
 test("TMDB enrichment leaves ambiguous and missing films unmatched", async () => {
