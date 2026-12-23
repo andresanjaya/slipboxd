@@ -3,7 +3,7 @@ import type { Dictionary } from "./types";
 export const en = {
   locale: "en-US",
   languageName: "English",
-  nav: { wrapped: "Wrapped", create: "Create Receipt", charts: "Charts", about: "About & FAQ", language: "Language", homeLabel: "Slipboxd home", skip: "Skip to content", primary: "Primary navigation", footer: "Footer navigation" },
+  nav: { wrapped: "Wrapped", create: "Create Receipt", charts: "Charts", about: "About & FAQ", language: "Language", homeLabel: "Slipboxd home", skip: "Skip to content", primary: "Primary navigation", footer: "Footer navigation", openMenu: "Open menu", closeMenu: "Close menu" },
   meta: { wrappedTitle: "Wrapped — Slipboxd", wrappedDescription: "Explore your year in film and share your diary as cinema tickets.", homeTitle: "Slipboxd — Your films. Your receipt.", homeDescription: "Turn your Letterboxd diary into a customizable movie receipt.", chartsTitle: "Charts — Slipboxd", chartsDescription: "A closer look at your Letterboxd diary.", aboutTitle: "About & FAQ — Slipboxd", aboutDescription: "About Slipboxd, data privacy, frequently asked questions, and credits." },
   header: { note: "A LITTLE PROOF OF A GOOD WATCH.", edition: "VOL. 001" },
   footer: {

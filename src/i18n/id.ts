@@ -3,7 +3,7 @@ import type { Dictionary } from "./types";
 export const id = {
   locale: "id-ID",
   languageName: "Bahasa Indonesia",
-  nav: { wrapped: "Wrapped", create: "Buat Struk", charts: "Grafik", about: "Tentang & FAQ", language: "Bahasa", homeLabel: "Beranda Slipboxd", skip: "Lewati ke konten", primary: "Navigasi utama", footer: "Navigasi footer" },
+  nav: { wrapped: "Wrapped", create: "Buat Struk", charts: "Grafik", about: "Tentang & FAQ", language: "Bahasa", homeLabel: "Beranda Slipboxd", skip: "Lewati ke konten", primary: "Navigasi utama", footer: "Navigasi footer", openMenu: "Buka menu", closeMenu: "Tutup menu" },
   meta: { wrappedTitle: "Wrapped — Slipboxd", wrappedDescription: "Jelajahi tahunmu dalam film dan bagikan diary dalam bentuk tiket bioskop.", homeTitle: "Slipboxd — Film kamu. Struk kamu.", homeDescription: "Ubah diary Letterboxd menjadi struk film personal yang bisa disesuaikan.", chartsTitle: "Grafik — Slipboxd", chartsDescription: "Lihat ringkasan diary Letterboxd-mu.", aboutTitle: "Tentang & FAQ — Slipboxd", aboutDescription: "Tentang Slipboxd, privasi data, pertanyaan umum, dan kredit." },
   header: { note: "BUKTI KECIL DARI TONTONAN YANG BERKESAN.", edition: "VOL. 001" },
   footer: {

@@ -5,7 +5,7 @@ export type FaqItem = { question: string; answer: string[]; steps?: string[]; ex
 export type Dictionary = {
   locale: string;
   languageName: string;
-  nav: { wrapped: string; create: string; charts: string; about: string; language: string; homeLabel: string; skip: string; primary: string; footer: string };
+  nav: { wrapped: string; create: string; charts: string; about: string; language: string; homeLabel: string; skip: string; primary: string; footer: string; openMenu: string; closeMenu: string };
   meta: { wrappedTitle: string; wrappedDescription: string; homeTitle: string; homeDescription: string; chartsTitle: string; chartsDescription: string; aboutTitle: string; aboutDescription: string };
   header: { note: string; edition: string };
   footer: { disclaimer: string; note: string; madeBy: string; about: string; export: string; receiptify: string; privacy: string; signoff: string };

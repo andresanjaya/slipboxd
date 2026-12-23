@@ -1,9 +1,21 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { parseRss } from "../../src/lib/rss";
 
 const xmlPath = fileURLToPath(new URL("../fixtures/public-rss.xml", import.meta.url));
+
+async function ensureNavOpen(page: Page) {
+  const toggle = page.locator(".mobile-menu-toggle");
+  if (await toggle.isVisible() && (await toggle.getAttribute("aria-expanded")) !== "true") {
+    await toggle.click();
+  }
+}
+
+async function openNavLink(page: Page, name: string) {
+  await ensureNavOpen(page);
+  await page.locator(".site-nav").getByRole("link", { name }).click();
+}
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("slipboxd-language", "id"));
@@ -20,7 +32,12 @@ test.beforeEach(async ({ page }) => {
 
 test("Charts has its own navigation state and an import empty state", async ({ page }) => {
   await page.goto("/charts");
+  await ensureNavOpen(page);
   await expect(page.locator(".site-nav").getByRole("link", { name: "Grafik" })).toHaveAttribute("aria-current", "page");
+  if (await page.locator(".mobile-menu-toggle").isVisible()) {
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".mobile-menu-toggle")).toHaveAttribute("aria-expanded", "false");
+  }
   await expect(page.getByText("Impor diary-mu untuk melihat grafik.")).toBeVisible();
   const footerBottom = await page.locator("footer.site-footer").evaluate(element => Math.round(element.getBoundingClientRect().bottom));
   expect(footerBottom).toBe(await page.evaluate(() => window.innerHeight));
@@ -36,7 +53,7 @@ test("Charts keeps imported diary across routes and filters all five cards", asy
     `Name,Year,Watched Date,Rating\nFilm A,1999,${year}-01-02,4\nFilm A,1999,${year}-02-03,4.5\nFilm B,2021,${older}-08-04,`
   ) });
   await expect(page.getByRole("heading", { name: "Atur strukmu." })).toBeVisible();
-  await page.locator(".site-nav").getByRole("link", { name: "Grafik" }).click();
+  await openNavLink(page, "Grafik");
   await expect(page.getByRole("heading", { name: "Grafik", exact: true })).toBeVisible();
   await expect(page.locator(".charts-grid .chart-card")).toHaveCount(5);
   await expect(page.locator(".charts-grid .chart-card h2")).toHaveText(["Genre Terbanyak", "Aktivitas Diary", "Dekade Rilis", "Distribusi Rating", "Sutradara Paling Banyak Ditonton"]);
@@ -61,7 +78,7 @@ test("Charts keeps imported diary across routes and filters all five cards", asy
   await expect(page.getByRole("heading", { name: "Most Watched Directors" })).toBeVisible();
   await expect(page.getByText("Based on 0 rated diary entries.")).toBeVisible();
   await expect(page.getByText("Data sutradara tersedia", { exact: false })).toHaveCount(0);
-  await page.locator(".site-nav").getByRole("link", { name: "Create Receipt" }).click();
+  await openNavLink(page, "Create Receipt");
   await expect(page.getByRole("heading", { name: "Set up your receipt." })).toBeVisible();
   await expect(page.getByTestId("receipt")).toHaveAttribute("aria-label", /3 rows, 3 sessions/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -77,7 +94,7 @@ test("Charts rolling period controls filter diary entries", async ({ page }) => 
   await page.getByLabel("Pilih diary.csv").setInputFiles({ name: "diary.csv", mimeType: "text/csv", buffer: Buffer.from(
     `Name,Year,Watched Date,Rating\nFilm A,1999,${date(0)},4\nFilm B,2000,${date(-40)},3\nFilm C,2001,${date(-220)},2`
   ) });
-  await page.locator(".site-nav").getByRole("link", { name: "Grafik" }).click();
+  await openNavLink(page, "Grafik");
   await page.getByRole("button", { name: "4 Minggu" }).click();
   await expect(page.getByText("1 entri diary pada periode ini")).toBeVisible();
   await page.getByRole("button", { name: "6 Bulan" }).click();
@@ -94,7 +111,7 @@ test("Charts marks username data as recent public RSS activity", async ({ page }
   await page.getByRole("tab", { name: /Letterboxd username/ }).click();
   await page.getByLabel("Username Letterboxd").fill("fictional");
   await page.getByRole("button", { name: "Muat aktivitas terbaru" }).click();
-  await page.locator(".site-nav").getByRole("link", { name: "Grafik" }).click();
+  await openNavLink(page, "Grafik");
   await expect(page.getByText(/Grafik hanya mencerminkan entri publik terbaru/)).toBeVisible();
   await expect(page.getByText("3 entri diary pada periode ini")).toBeVisible();
 });
@@ -109,7 +126,7 @@ test("Charts shows empty period and missing metadata states without invented val
   await page.getByLabel("Pilih diary.csv").setInputFiles({ name: "diary.csv", mimeType: "text/csv", buffer: Buffer.from(
     `Name,Year,Watched Date,Rating\nFilm A,1999,${older}-03-02,`
   ) });
-  await page.locator(".site-nav").getByRole("link", { name: "Grafik" }).click();
+  await openNavLink(page, "Grafik");
   await expect(page.getByText("Data genre tidak tersedia untuk periode ini.")).toBeVisible();
   await expect(page.getByText("Data sutradara tidak tersedia untuk periode ini.")).toBeVisible();
   await expect(page.getByText("Data genre tersedia untuk 0 entri diary.")).toBeVisible();
